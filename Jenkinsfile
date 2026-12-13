@@ -52,28 +52,84 @@ pipeline {
                 '''
             }
         }
+
+	stage('Deploy Application') {
+            steps {
+                echo 'Selenium tests passed. Deploying Campus Event Management System.'
+
+                sh '''
+                    docker compose -p campus-event-a3-deploy \
+                    -f docker-compose.deploy.yml \
+                    up -d --build
+                '''
+            }
+        }
     }
 
-    post {
-        always {
-            junit(
-                testResults: 'reports/junit.xml',
-                allowEmptyResults: true
-            )
+post {
+    always {
+        junit(
+            testResults: 'reports/junit.xml',
+            allowEmptyResults: true
+        )
 
-            sh '''
-                docker compose -p campus-event-a3-ci \
-                -f docker-compose.ci.yml down || true
-            '''
+        sh '''
+            docker compose -p campus-event-a3-ci \
+            -f docker-compose.ci.yml down || true
+        '''
+    }
+
+    success {
+        echo 'All Selenium tests passed and application deployed successfully!'
+
+        script {
+            def recipient = env.PUSHER_EMAIL?.trim()
+
+            if (recipient && recipient ==~ /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/) {
+                emailext(
+                    to: recipient,
+                    subject: "SUCCESS: ${env.JOB_NAME} - Build #${env.BUILD_NUMBER}",
+                    mimeType: 'text/html',
+                    body: """
+                        <h2>Build Successful!</h2>
+                        <p>Your GitHub push successfully passed all Selenium tests.</p>
+                        <p>The Campus Event Management System has been deployed.</p>
+                        <p><b>Application URL:</b>
+                        http://13.63.62.12:8084</p>
+                        <p><b>Build:</b> ${env.BUILD_NUMBER}</p>
+                        <p><a href="${env.BUILD_URL}">View Jenkins Build</a></p>
+                    """
+                )
+                echo "Success notification sent to ${recipient}"
+            } else {
+                echo 'Valid pusher email not available. Skipping notification.'
+            }
         }
+    }
 
-        success {
-            echo 'All Selenium tests passed successfully!'
-        }
+    failure {
+        echo 'Pipeline failed. Check Jenkins console output and test report.'
 
-        failure {
-            echo 'Selenium testing failed. Check the console output and test report.'
+        script {
+            def recipient = env.PUSHER_EMAIL?.trim()
+
+            if (recipient && recipient ==~ /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/) {
+                emailext(
+                    to: recipient,
+                    subject: "FAILED: ${env.JOB_NAME} - Build #${env.BUILD_NUMBER}",
+                    mimeType: 'text/html',
+                    body: """
+                        <h2>Build Failed</h2>
+                        <p>Your GitHub push triggered a pipeline, but it did not complete successfully.</p>
+                        <p>Please check the Jenkins console output.</p>
+                        <p><a href="${env.BUILD_URL}">View Jenkins Build</a></p>
+                    """
+                )
+                echo "Failure notification sent to ${recipient}"
+            } else {
+                echo 'Valid pusher email not available. Skipping notification.'
+            }
         }
     }
 }
-
+}
