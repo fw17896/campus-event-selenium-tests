@@ -5,6 +5,7 @@ pipeline {
         timestamps()
         disableConcurrentBuilds()
     }
+
     triggers {
         GenericTrigger(
             genericVariables: [
@@ -24,18 +25,19 @@ pipeline {
 
     stages {
 
-	stage('Checkout Application') {
-	    steps {
-        	echo 'Downloading Campus Event Management Application'
+        stage('Checkout Application') {
+            steps {
+                echo 'Downloading Campus Event Management Application'
 
-	        dir('app') {
-        	    deleteDir()
+                dir('app') {
+                    deleteDir()
 
-	            git branch: 'main',
-        	        url: 'https://github.com/fw17896/campus-event-management-devops.git'
-        	}
-	    }
-	}
+                    git branch: 'main',
+                        url: 'https://github.com/fw17896/campus-event-management-devops.git'
+                }
+            }
+        }
+
         stage('Prepare Reports') {
             steps {
                 sh 'mkdir -p reports'
@@ -69,11 +71,87 @@ pipeline {
 
         success {
             echo 'All Selenium tests passed successfully!'
+
+            script {
+                def recipient = env.PUSHER_EMAIL?.trim()
+
+                if (recipient && recipient ==~ /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$/) {
+                    try {
+                        emailext(
+                            to: recipient,
+                            subject: "SUCCESS: ${env.JOB_NAME} - Build #${env.BUILD_NUMBER}",
+                            mimeType: 'text/plain',
+                            body: """
+Hello ${env.PUSHER_NAME ?: 'Contributor'},
+
+Your GitHub push has triggered the Jenkins pipeline.
+
+Build Status: SUCCESS
+Job: ${env.JOB_NAME}
+Build Number: ${env.BUILD_NUMBER}
+Branch: ${env.BRANCH_REF}
+
+All Selenium automated tests passed successfully.
+
+View the Jenkins build:
+${env.BUILD_URL}
+
+Regards,
+Jenkins CI/CD Pipeline
+                            """
+                        )
+
+                        echo "Success notification sent to ${recipient}"
+                    } catch (Exception e) {
+                        echo "Email notification failed: ${e.getMessage()}"
+                    }
+                } else {
+                    echo 'Pusher email is unavailable or invalid. Email notification skipped.'
+                }
+            }
         }
 
         failure {
             echo 'Selenium testing failed. Check the console output and test report.'
+
+            script {
+                def recipient = env.PUSHER_EMAIL?.trim()
+
+                if (recipient && recipient ==~ /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$/) {
+                    try {
+                        emailext(
+                            to: recipient,
+                            subject: "FAILURE: ${env.JOB_NAME} - Build #${env.BUILD_NUMBER}",
+                            mimeType: 'text/plain',
+                            body: """
+Hello ${env.PUSHER_NAME ?: 'Contributor'},
+
+Your GitHub push has triggered the Jenkins pipeline.
+
+Build Status: FAILURE
+Job: ${env.JOB_NAME}
+Build Number: ${env.BUILD_NUMBER}
+Branch: ${env.BRANCH_REF}
+
+Some Selenium automated tests failed.
+Please check the Jenkins console output and test report.
+
+View the Jenkins build:
+${env.BUILD_URL}
+
+Regards,
+Jenkins CI/CD Pipeline
+                            """
+                        )
+
+                        echo "Failure notification sent to ${recipient}"
+                    } catch (Exception e) {
+                        echo "Email notification failed: ${e.getMessage()}"
+                    }
+                } else {
+                    echo 'Pusher email is unavailable or invalid. Email notification skipped.'
+                }
+            }
         }
     }
 }
-
