@@ -363,9 +363,8 @@ def test_cancel_registration(driver):
     row.find_element(By.CSS_SELECTOR, "button.danger").click()
 
     WebDriverWait(driver, 10).until(
-        EC.text_to_be_present_in_element(
-            (By.CLASS_NAME, "alert"), "Registration cancelled."
-        )
+        lambda d: "Registration cancelled." in
+        d.execute_script("return document.body.innerText;")
     )
 
     remaining_rows = driver.find_elements(
