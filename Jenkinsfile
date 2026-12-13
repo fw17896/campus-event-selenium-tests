@@ -5,6 +5,22 @@ pipeline {
         timestamps()
         disableConcurrentBuilds()
     }
+    triggers {
+        GenericTrigger(
+            genericVariables: [
+                [key: 'PUSHER_NAME', value: '$.pusher.name'],
+                [key: 'PUSHER_EMAIL', value: '$.pusher.email'],
+                [key: 'BRANCH_REF', value: '$.ref'],
+                [key: 'REPOSITORY_NAME', value: '$.repository.full_name']
+            ],
+            causeString: 'GitHub push by $PUSHER_NAME',
+            tokenCredentialId: 'github-webhook-token',
+            printContributedVariables: true,
+            printPostContent: false,
+            regexpFilterText: '$BRANCH_REF:$REPOSITORY_NAME',
+            regexpFilterExpression: '^refs/heads/main:fw17896/campus-event-management-devops$'
+        )
+    }
 
     stages {
 
