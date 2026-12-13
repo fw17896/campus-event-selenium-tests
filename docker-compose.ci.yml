@@ -1,0 +1,51 @@
+services:
+
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: campus_events
+      MYSQL_USER: testuser
+      MYSQL_PASSWORD: testpassword123
+      MYSQL_ROOT_PASSWORD: testrootpassword123
+    volumes:
+      - a3_ci_test_db_data:/var/lib/mysql
+      - ./app/database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-ptestrootpassword123"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  web:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    environment:
+      DB_HOST: db
+      DB_NAME: campus_events
+      DB_USERNAME: testuser
+      DB_PASSWORD: testpassword123
+      DB_PORT: 3306
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/') === false ? 1 : 0);"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  tests:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      BASE_URL: http://web
+    volumes:
+      - ./reports:/reports
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  a3_ci_test_db_data:
