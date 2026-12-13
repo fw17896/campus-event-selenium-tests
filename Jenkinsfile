@@ -75,7 +75,7 @@ pipeline {
             script {
                 def recipient = env.PUSHER_EMAIL?.trim()
 
-                if (recipient && recipient ==~ /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$/) {
+                if (recipient && recipient ==~ /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/) {
                     try {
                         emailext(
                             to: recipient,
